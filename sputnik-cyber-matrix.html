@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Radar Sputnik // Cyber-Soviet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      background: #191919;
+      color: #00ff41;
+      font-family: 'Share Tech Mono', monospace;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 10px;
+    }
+
+    html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+    .card {
+      width: 100%;
+      max-width: 340px;
+      background: rgba(12, 16, 14, 0.94);
+      border: 1px solid #00ff41;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 0 18px rgba(0, 255, 65, 0.16);
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+
+    .badge {
+      color: #ff003c;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 800;
+      text-shadow: 0 0 8px rgba(255, 0, 60, 0.65);
+    }
+
+    .pulse-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #00ff41;
+      box-shadow: 0 0 8px #00ff41;
+      margin-right: 5px;
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    canvas {
+      display: block;
+      margin: 6px auto 12px;
+      width: 210px;
+      height: 210px;
+    }
+
+    .telemetry {
+      border-top: 1px solid rgba(0, 255, 65, 0.25);
+      padding-top: 10px;
+      font-size: 0.75rem;
+      line-height: 1.6;
+      letter-spacing: 0.8px;
+    }
+
+    .status-line {
+      color: #fcee0a;
+      font-weight: bold;
+    }
+
+    .coords {
+      color: #98b8a0;
+      font-size: 0.7rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <span class="badge">★ SPUTNIK-1</span>
+      <span><span class="pulse-dot"></span>CAMARADA ONLINE</span>
+    </div>
+    <canvas id="radar" width="240" height="240"></canvas>
+    <div class="telemetry">
+      <div class="status-line">SINAL ESTÁVEL // ÓRBITA BAIXA</div>
+      <div class="coords" id="coords">ALT: 577 KM // FREQ: 20.005 MHz</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("radar");
+    const ctx = canvas.getContext("2d");
+    const coordsEl = document.getElementById("coords");
+
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const maxR = 104;
+    let sweepAngle = 0;
+    let orbitAngle = 0.6;
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Círculos concêntricos
+      ctx.strokeStyle = "rgba(0, 255, 65, 0.25)";
+      ctx.lineWidth = 1;
+      for (let r = 26; r <= maxR; r += 26) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Eixos
+      ctx.beginPath();
+      ctx.moveTo(cx - maxR, cy);
+      ctx.lineTo(cx + maxR, cy);
+      ctx.moveTo(cx, cy - maxR);
+      ctx.lineTo(cx, cy + maxR);
+      ctx.stroke();
+
+      // Varredura verde neon
+      for (let i = 0; i < 24; i++) {
+        const a = sweepAngle - i * 0.035;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, maxR, a, a + 0.04);
+        ctx.closePath();
+        ctx.fillStyle = `rgba(0, 255, 65, ${(24 - i) / 140})`;
+        ctx.fill();
+      }
+
+      // Linha principal da varredura
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(sweepAngle) * maxR, cy + Math.sin(sweepAngle) * maxR);
+      ctx.strokeStyle = "#00ff41";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Órbita elíptica do Sputnik
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.45);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 82, 36, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255, 0, 60, 0.45)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Posição do satélite Sputnik
+      const sx = Math.cos(orbitAngle) * 82;
+      const sy = Math.sin(orbitAngle) * 36;
+
+      // Brilho vermelho
+      ctx.beginPath();
+      ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 0, 60, 0.28)";
+      ctx.fill();
+
+      // Núcleo do satélite
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff003c";
+      ctx.fill();
+
+      // Antenas retrô do Sputnik
+      ctx.strokeStyle = "#fcee0a";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - 9, sy - 6);
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - 10, sy + 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Centro
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#00ff41";
+      ctx.fill();
+
+      sweepAngle += 0.025;
+      orbitAngle += 0.014;
+      requestAnimationFrame(draw);
+    }
+
+    setInterval(() => {
+      const alt = (574 + Math.random() * 6).toFixed(1);
+      const freq = (20.003 + Math.random() * 0.004).toFixed(3);
+      coordsEl.textContent = `ALT: ${alt} KM // FREQ: ${freq} MHz`;
+    }, 1800);
+
+    draw();
+  </script>
+</body>
+</html>
