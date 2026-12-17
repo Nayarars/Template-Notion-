@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clima Cyber-Matrix // Notion Widget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #191919;
+      --bg-rgb: 25, 25, 25;
+      --card-bg: rgba(25, 25, 25, 0.88);
+      --primary: #00ff41;
+      --primary-dim: rgba(0, 255, 65, 0.22);
+      --primary-glow: rgba(0, 255, 65, 0.45);
+      --secondary: #00f3ff;
+      --accent: #ff0055;
+      --hazard: #fcee0a;
+      --text: #e4ffe9;
+      --muted: #98b8a0;
+    }
+
+    [data-theme="nightcity"] {
+      --primary: #00f3ff;
+      --primary-dim: rgba(0, 243, 255, 0.22);
+      --primary-glow: rgba(0, 243, 255, 0.45);
+      --secondary: #fcee0a;
+      --accent: #ff0055;
+      --hazard: #ff0055;
+      --text: #e6fbff;
+      --muted: #96b8c4;
+    }
+
+    [data-theme="zion"] {
+      --primary: #ffb000;
+      --primary-dim: rgba(255, 176, 0, 0.22);
+      --primary-glow: rgba(255, 176, 0, 0.45);
+      --secondary: #00ff66;
+      --accent: #ff3b30;
+      --hazard: #ffb000;
+      --text: #fff3d6;
+      --muted: #bfa97a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background-color: #191919;
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      overflow-x: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    #matrix-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.34;
+      pointer-events: none;
+    }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 2px,
+        rgba(0, 0, 0, 0.22) 3px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+    }
+
+    .hud-card {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 460px;
+      background: var(--card-bg);
+      backdrop-filter: blur(5px);
+      border: 1px solid var(--primary);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.55), inset 0 0 18px var(--primary-dim);
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+      padding: 16px 18px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .hud-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 84px;
+      height: 4px;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--hazard),
+        var(--hazard) 6px,
+        #191919 6px,
+        #191919 12px
+      );
+    }
+
+    .hud-card::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 64px;
+      height: 3px;
+      background: var(--secondary);
+      box-shadow: 0 0 8px var(--secondary);
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--primary-dim);
+      font-size: 0.92rem;
+      letter-spacing: 0.08em;
+    }
+
+    .sys-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--secondary);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 0.9rem;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 8px var(--primary);
+      animation: pulse 1.6s infinite;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .telemetry-pill {
+      font-size: 0.92rem;
+      color: var(--primary);
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--primary-dim);
+      padding: 2px 8px;
+    }
+
+    .cyber-btn {
+      background: rgba(0, 0, 0, 0.42);
+      color: var(--hazard);
+      border: 1px solid var(--hazard);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.85rem;
+      padding: 3px 9px;
+      cursor: pointer;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      transition: all 0.18s ease;
+    }
+
+    .cyber-btn:hover {
+      background: var(--hazard);
+      color: #191919;
+      box-shadow: 0 0 10px var(--hazard);
+    }
+
+    .glitch-hover:hover {
+      animation: rgbGlitch 0.32s steps(2) infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+
+    @keyframes rgbGlitch {
+      0% { text-shadow: 2px 0 var(--accent), -2px 0 var(--secondary); }
+      50% { text-shadow: -2px 0 var(--accent), 2px 0 var(--secondary); }
+      100% { text-shadow: 0 0 12px var(--primary-glow); }
+    }
+
+    
+    .loc-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .city-name {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .city-edit-form {
+      display: none;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .city-edit-form.open {
+      display: flex;
+    }
+
+    .city-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid var(--primary);
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 1.05rem;
+      padding: 6px 10px;
+      outline: none;
+    }
+
+    .weather-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 0, 0, 0.3);
+      border-left: 3px solid var(--primary);
+      border-right: 3px solid var(--secondary);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .temp-main {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(2.4rem, 8vw, 3.2rem);
+      font-weight: 900;
+      color: var(--primary);
+      text-shadow: 0 0 14px var(--primary-glow);
+      line-height: 1;
+    }
+
+    .cond-box {
+      text-align: right;
+    }
+
+    .cond-icon {
+      font-size: 1.9rem;
+      line-height: 1.1;
+    }
+
+    .cond-desc {
+      font-size: 1.05rem;
+      color: var(--text);
+      text-transform: uppercase;
+      margin-top: 3px;
+    }
+
+    /* Larger font sizes for secondary weather numbers (Min/Max, Feels Like, Humidity, Wind) */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--primary-dim);
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-label {
+      font-size: 0.92rem;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .metric-val {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.28rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .metric-val.highlight {
+      color: var(--hazard);
+    }
+
+    .coords-footer {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--primary-dim);
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.98rem;
+      color: var(--muted);
+    }
+
+    .coords-footer span strong {
+      color: var(--secondary);
+      font-size: 1.04rem;
+    }
+
+  </style>
+</head>
+
+<body>
+  <canvas id="matrix-canvas"></canvas>
+  <div class="scanlines"></div>
+
+  <main class="hud-card">
+    <header class="hud-header">
+      <div class="sys-tag">
+        <span class="pulse-dot"></span>
+        <span>ATMOS // TELEMETRY</span>
+      </div>
+      <div class="header-controls">
+        <button class="cyber-btn" id="edit-city-btn">[CIDADE]</button>
+        <button class="cyber-btn" id="theme-btn" title="Alternar tema">◈ CYBER-MATRIX</button>
+      </div>
+    </header>
+
+    <div class="loc-bar">
+      <div class="city-name" id="city-display">LOCALIZANDO NÓ...</div>
+    </div>
+
+    <form class="city-edit-form" id="city-form">
+      <input type="text" class="city-input" id="city-input" placeholder="Digite a cidade (ex: Belo Horizonte)" />
+      <button type="submit" class="cyber-btn">OK</button>
+    </form>
+
+    <section class="weather-hero glitch-hover">
+      <div class="temp-main" id="temp-now">--°C</div>
+      <div class="cond-box">
+        <div class="cond-icon" id="cond-icon">◈</div>
+        <div class="cond-desc" id="cond-text">SINCRONIZANDO...</div>
+      </div>
+    </section>
+
+    <section class="metrics-grid">
+      <div class="metric-box">
+        <span class="metric-label">SENSAÇÃO</span>
+        <span class="metric-val highlight" id="feels-like">--°C</span>
+      </div>
+      <div class="metric-box">
+        <span class="metric-label">MÍN / MÁX</span>
+        <span class="metric-val" id="min-max">--° / --°</span>
+      </div>
+      <div class="metric-box">
+        <span class="metric-label">UMIDADE</span>
+        <span class="metric-val" id="humidity">--%</span>
+      </div>
+      <div class="metric-box">
+        <span class="metric-label">VENTO</span>
+        <span class="metric-val" id="wind">-- km/h</span>
+      </div>
+    </section>
+
+    <footer class="coords-footer">
+      <span>LAT/LON: <strong id="coords-txt">--.----, --.----</strong></span>
+      <span id="updated-txt">SYNC --:--</span>
+    </footer>
+  </main>
+
+  <script>
+
+    // Matrix + Cyberpunk Digital Rain on #191919 background
+    const canvas = document.getElementById('matrix-canvas');
+    const ctx = canvas.getContext('2d');
+    const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ0123456789ABCDEF#$%&*';
+    const fontSize = 15;
+    let columns = 0;
+    let drops = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      columns = Math.floor(canvas.width / fontSize);
+      drops = Array.from({ length: columns }, () => Math.random() * -30);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const themes = ['matrix', 'nightcity', 'zion'];
+    const themeLabels = {
+      matrix: 'CYBER-MATRIX',
+      nightcity: 'NIGHT CITY',
+      zion: 'ZION CORE'
+    };
+
+    function getThemeColors() {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        primary: style.getPropertyValue('--primary').trim() || '#00ff41',
+        secondary: style.getPropertyValue('--secondary').trim() || '#00f3ff',
+        accent: style.getPropertyValue('--accent').trim() || '#ff0055'
+      };
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('cyber_matrix_theme', theme);
+      const btn = document.getElementById('theme-btn');
+      if (btn) btn.textContent = '◈ ' + (themeLabels[theme] || 'TEMA');
+    }
+
+    // Sync theme across separate Notion widgets on same domain
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'cyber_matrix_theme' && e.newValue) {
+        document.documentElement.setAttribute('data-theme', e.newValue);
+        const btn = document.getElementById('theme-btn');
+        if (btn) btn.textContent = '◈ ' + (themeLabels[e.newValue] || 'TEMA');
+      }
+    });
+
+    const savedTheme = localStorage.getItem('cyber_matrix_theme') || 'matrix';
+    applyTheme(savedTheme);
+
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme') || 'matrix';
+      const next = themes[(themes.indexOf(current) + 1) % themes.length];
+      applyTheme(next);
+    });
+
+    function drawRain() {
+      // Uses exact #191919 RGB (25, 25, 25) trail so background stays locked to #191919
+      ctx.fillStyle = 'rgba(25, 25, 25, 0.14)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const colors = getThemeColors();
+      ctx.font = fontSize + "px 'Share Tech Mono', monospace";
+
+      for (let i = 0; i < drops.length; i++) {
+        const char = chars[Math.floor(Math.random() * chars.length)];
+        const rand = Math.random();
+        if (rand > 0.96) ctx.fillStyle = colors.secondary;
+        else if (rand > 0.93) ctx.fillStyle = colors.accent;
+        else ctx.fillStyle = colors.primary;
+
+        ctx.fillText(char, i * fontSize, drops[i] * fontSize);
+
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i] += 0.65;
+      }
+    }
+
+    setInterval(drawRain, 50);
+
+    const wmoMap = {
+      0: ['☀', 'CÉU LIMPO'],
+      1: ['🌤', 'QUASE LIMPO'],
+      2: ['⛅', 'PARCIAL NUBLADO'],
+      3: ['☁', 'ENCAPOTADO'],
+      45: ['🌫', 'NEVOEIRO'],
+      48: ['🌫', 'NÉVOA DENSA'],
+      51: ['🌦', 'GAROA LEVE'],
+      53: ['🌦', 'GAROA MODERADA'],
+      55: ['🌧', 'GAROA FORTE'],
+      61: ['🌧', 'CHUVA LEVE'],
+      63: ['🌧', 'CHUVA MODERADA'],
+      65: ['⛈', 'CHUVA FORTE'],
+      71: ['❄', 'NEVE LEVE'],
+      80: ['🌦', 'PANCADAS LEVES'],
+      81: ['🌧', 'PANCADAS'],
+      82: ['⛈', 'TEMPESTADE'],
+      95: ['⚡', 'TROVOADAS'],
+      96: ['⚡', 'TEMPESTADE SEVERA']
+    };
+
+    async function fetchWeatherByCoords(lat, lon, label) {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const cur = data.current;
+        const daily = data.daily;
+
+        document.getElementById('city-display').textContent = label;
+        document.getElementById('temp-now').textContent = Math.round(cur.temperature_2m) + '°C';
+        document.getElementById('feels-like').textContent = Math.round(cur.apparent_temperature) + '°C';
+        document.getElementById('humidity').textContent = Math.round(cur.relative_humidity_2m) + '%';
+        document.getElementById('wind').textContent = Math.round(cur.wind_speed_10m) + ' km/h';
+
+        if (daily && daily.temperature_2m_min && daily.temperature_2m_max) {
+          const tMin = Math.round(daily.temperature_2m_min[0]);
+          const tMax = Math.round(daily.temperature_2m_max[0]);
+          document.getElementById('min-max').textContent = `${tMin}° / ${tMax}°`;
+        }
+
+        const info = wmoMap[cur.weather_code] || ['◈', 'ATMOSFERA ATIVA'];
+        document.getElementById('cond-icon').textContent = info[0];
+        document.getElementById('cond-text').textContent = info[1];
+
+        document.getElementById('coords-txt').textContent =
+          `${Number(lat).toFixed(2)}, ${Number(lon).toFixed(2)}`;
+
+        const now = new Date();
+        document.getElementById('updated-txt').textContent =
+          'SYNC ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      } catch (err) {
+        document.getElementById('cond-text').textContent = 'FALHA DE REDE';
+      }
+    }
+
+    async function searchCityAndLoad(cityName) {
+      try {
+        document.getElementById('cond-text').textContent = 'BUSCANDO NÓ...';
+        const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=pt&format=json`;
+        const res = await fetch(geoUrl);
+        const data = await res.json();
+        if (data.results && data.results.length > 0) {
+          const place = data.results[0];
+          const label = place.admin1 ? `${place.name} // ${place.country_code}` : place.name;
+          const saved = { lat: place.latitude, lon: place.longitude, label };
+          localStorage.setItem('cyber_matrix_city', JSON.stringify(saved));
+          await fetchWeatherByCoords(saved.lat, saved.lon, saved.label);
+        } else {
+          document.getElementById('cond-text').textContent = 'CIDADE NÃO ACHADA';
+        }
+      } catch (e) {
+        document.getElementById('cond-text').textContent = 'ERRO GEOCODE';
+      }
+    }
+
+    async function initWeather() {
+      const params = new URLSearchParams(window.location.search);
+      const urlCity = params.get('city');
+      if (urlCity) {
+        await searchCityAndLoad(urlCity);
+        return;
+      }
+
+      const cached = localStorage.getItem('cyber_matrix_city');
+      if (cached) {
+        try {
+          const obj = JSON.parse(cached);
+          await fetchWeatherByCoords(obj.lat, obj.lon, obj.label);
+          return;
+        } catch (e) {}
+      }
+
+      try {
+        const ipRes = await fetch('https://ipapi.co/json/');
+        const ipData = await ipRes.json();
+        if (ipData && ipData.latitude && ipData.longitude) {
+          const label = `${ipData.city || 'NÓ LOCAL'} // ${ipData.country_code || 'BR'}`;
+          await fetchWeatherByCoords(ipData.latitude, ipData.longitude, label);
+          return;
+        }
+      } catch (e) {}
+
+      // Fallback padrao
+      await fetchWeatherByCoords(-19.9167, -43.9345, 'BELO HORIZONTE // BR');
+    }
+
+    document.getElementById('edit-city-btn').addEventListener('click', () => {
+      const form = document.getElementById('city-form');
+      form.classList.toggle('open');
+      if (form.classList.contains('open')) {
+        document.getElementById('city-input').focus();
+      }
+    });
+
+    document.getElementById('city-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const val = document.getElementById('city-input').value.trim();
+      if (val) {
+        document.getElementById('city-form').classList.remove('open');
+        await searchCityAndLoad(val);
+      }
+    });
+
+    initWeather();
+    setInterval(initWeather, 15 * 60 * 1000);
+  </script>
+</body>
+</html>

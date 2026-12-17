@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calendário Cyber-Matrix // Notion Widget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #191919;
+      --bg-rgb: 25, 25, 25;
+      --card-bg: rgba(25, 25, 25, 0.88);
+      --primary: #00ff41;
+      --primary-dim: rgba(0, 255, 65, 0.22);
+      --primary-glow: rgba(0, 255, 65, 0.45);
+      --secondary: #00f3ff;
+      --accent: #ff0055;
+      --hazard: #fcee0a;
+      --text: #e4ffe9;
+      --muted: #98b8a0;
+    }
+
+    [data-theme="nightcity"] {
+      --primary: #00f3ff;
+      --primary-dim: rgba(0, 243, 255, 0.22);
+      --primary-glow: rgba(0, 243, 255, 0.45);
+      --secondary: #fcee0a;
+      --accent: #ff0055;
+      --hazard: #ff0055;
+      --text: #e6fbff;
+      --muted: #96b8c4;
+    }
+
+    [data-theme="zion"] {
+      --primary: #ffb000;
+      --primary-dim: rgba(255, 176, 0, 0.22);
+      --primary-glow: rgba(255, 176, 0, 0.45);
+      --secondary: #00ff66;
+      --accent: #ff3b30;
+      --hazard: #ffb000;
+      --text: #fff3d6;
+      --muted: #bfa97a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background-color: #191919;
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      overflow-x: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    #matrix-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.34;
+      pointer-events: none;
+    }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 2px,
+        rgba(0, 0, 0, 0.22) 3px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+    }
+
+    .hud-card {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 460px;
+      background: var(--card-bg);
+      backdrop-filter: blur(5px);
+      border: 1px solid var(--primary);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.55), inset 0 0 18px var(--primary-dim);
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+      padding: 16px 18px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .hud-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 84px;
+      height: 4px;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--hazard),
+        var(--hazard) 6px,
+        #191919 6px,
+        #191919 12px
+      );
+    }
+
+    .hud-card::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 64px;
+      height: 3px;
+      background: var(--secondary);
+      box-shadow: 0 0 8px var(--secondary);
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--primary-dim);
+      font-size: 0.92rem;
+      letter-spacing: 0.08em;
+    }
+
+    .sys-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--secondary);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 0.9rem;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 8px var(--primary);
+      animation: pulse 1.6s infinite;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .telemetry-pill {
+      font-size: 0.92rem;
+      color: var(--primary);
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--primary-dim);
+      padding: 2px 8px;
+    }
+
+    .cyber-btn {
+      background: rgba(0, 0, 0, 0.42);
+      color: var(--hazard);
+      border: 1px solid var(--hazard);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.85rem;
+      padding: 3px 9px;
+      cursor: pointer;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      transition: all 0.18s ease;
+    }
+
+    .cyber-btn:hover {
+      background: var(--hazard);
+      color: #191919;
+      box-shadow: 0 0 10px var(--hazard);
+    }
+
+    .glitch-hover:hover {
+      animation: rgbGlitch 0.32s steps(2) infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+
+    @keyframes rgbGlitch {
+      0% { text-shadow: 2px 0 var(--accent), -2px 0 var(--secondary); }
+      50% { text-shadow: -2px 0 var(--accent), 2px 0 var(--secondary); }
+      100% { text-shadow: 0 0 12px var(--primary-glow); }
+    }
+
+    
+    .cal-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .month-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-shadow: 0 0 10px var(--primary-glow);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-align: center;
+      flex: 1;
+    }
+
+    .nav-btn {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--primary);
+      color: var(--primary);
+      font-family: 'Orbitron', monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      padding: 4px 11px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .nav-btn:hover {
+      background: var(--primary);
+      color: #191919;
+      box-shadow: 0 0 10px var(--primary);
+    }
+
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .weekdays span {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--secondary);
+      padding: 4px 0;
+      border-bottom: 1px solid var(--primary-dim);
+    }
+
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+
+    /* Larger font size for day numbers as requested */
+    .day-cell {
+      aspect-ratio: 1 / 0.92;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 1.22rem;
+      font-weight: 700;
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      position: relative;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .day-cell:hover:not(.other-month) {
+      border-color: var(--secondary);
+      color: var(--secondary);
+      transform: translateY(-1px);
+    }
+
+    .day-cell.other-month {
+      color: rgba(160, 185, 165, 0.34);
+      font-size: 1.08rem;
+      background: rgba(0, 0, 0, 0.12);
+    }
+
+    .day-cell.weekend:not(.other-month):not(.today) {
+      color: var(--secondary);
+    }
+
+    .day-cell.today {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.26rem;
+      font-weight: 900;
+      color: #191919;
+      background: var(--primary);
+      border: 1px solid var(--hazard);
+      box-shadow: 0 0 14px var(--primary-glow);
+    }
+
+    .day-cell.today::after {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border: 1px dashed var(--hazard);
+      pointer-events: none;
+    }
+
+    .cal-footer {
+      margin-top: 12px;
+      padding-top: 9px;
+      border-top: 1px solid var(--primary-dim);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.05rem;
+      color: var(--muted);
+    }
+
+    .cal-footer strong {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.1rem;
+      color: var(--hazard);
+    }
+
+    .today-jump {
+      cursor: pointer;
+      color: var(--secondary);
+      text-decoration: underline;
+      font-size: 1rem;
+    }
+
+  </style>
+</head>
+
+<body>
+  <canvas id="matrix-canvas"></canvas>
+  <div class="scanlines"></div>
+
+  <main class="hud-card">
+    <header class="hud-header">
+      <div class="sys-tag">
+        <span class="pulse-dot"></span>
+        <span>MATRIX // GRID-CAL</span>
+      </div>
+      <div class="header-controls">
+        <span class="today-jump" id="jump-today" title="Voltar para o mês atual">[HOJE]</span>
+        <button class="cyber-btn" id="theme-btn" title="Alternar tema">◈ CYBER-MATRIX</button>
+      </div>
+    </header>
+
+    <div class="cal-controls">
+      <button class="nav-btn" id="prev-month" aria-label="Mês anterior">◀</button>
+      <div class="month-title glitch-hover" id="month-label">MÊS 0000</div>
+      <button class="nav-btn" id="next-month" aria-label="Próximo mês">▶</button>
+    </div>
+
+    <div class="weekdays">
+      <span>DOM</span><span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span>
+    </div>
+
+    <div class="days-grid" id="days-grid"></div>
+
+    <footer class="cal-footer">
+      <span>DIA DO ANO: <strong id="day-of-year">000</strong></span>
+      <span>SEMANA: <strong id="week-num">W00</strong></span>
+    </footer>
+  </main>
+
+  <script>
+
+    // Matrix + Cyberpunk Digital Rain on #191919 background
+    const canvas = document.getElementById('matrix-canvas');
+    const ctx = canvas.getContext('2d');
+    const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ0123456789ABCDEF#$%&*';
+    const fontSize = 15;
+    let columns = 0;
+    let drops = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      columns = Math.floor(canvas.width / fontSize);
+      drops = Array.from({ length: columns }, () => Math.random() * -30);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const themes = ['matrix', 'nightcity', 'zion'];
+    const themeLabels = {
+      matrix: 'CYBER-MATRIX',
+      nightcity: 'NIGHT CITY',
+      zion: 'ZION CORE'
+    };
+
+    function getThemeColors() {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        primary: style.getPropertyValue('--primary').trim() || '#00ff41',
+        secondary: style.getPropertyValue('--secondary').trim() || '#00f3ff',
+        accent: style.getPropertyValue('--accent').trim() || '#ff0055'
+      };
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('cyber_matrix_theme', theme);
+      const btn = document.getElementById('theme-btn');
+      if (btn) btn.textContent = '◈ ' + (themeLabels[theme] || 'TEMA');
+    }
+
+    // Sync theme across separate Notion widgets on same domain
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'cyber_matrix_theme' && e.newValue) {
+        document.documentElement.setAttribute('data-theme', e.newValue);
+        const btn = document.getElementById('theme-btn');
+        if (btn) btn.textContent = '◈ ' + (themeLabels[e.newValue] || 'TEMA');
+      }
+    });
+
+    const savedTheme = localStorage.getItem('cyber_matrix_theme') || 'matrix';
+    applyTheme(savedTheme);
+
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme') || 'matrix';
+      const next = themes[(themes.indexOf(current) + 1) % themes.length];
+      applyTheme(next);
+    });
+
+    function drawRain() {
+      // Uses exact #191919 RGB (25, 25, 25) trail so background stays locked to #191919
+      ctx.fillStyle = 'rgba(25, 25, 25, 0.14)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const colors = getThemeColors();
+      ctx.font = fontSize + "px 'Share Tech Mono', monospace";
+
+      for (let i = 0; i < drops.length; i++) {
+        const char = chars[Math.floor(Math.random() * chars.length)];
+        const rand = Math.random();
+        if (rand > 0.96) ctx.fillStyle = colors.secondary;
+        else if (rand > 0.93) ctx.fillStyle = colors.accent;
+        else ctx.fillStyle = colors.primary;
+
+        ctx.fillText(char, i * fontSize, drops[i] * fontSize);
+
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i] += 0.65;
+      }
+    }
+
+    setInterval(drawRain, 50);
+
+    const monthNames = [
+      'JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO',
+      'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'
+    ];
+
+    let viewDate = new Date();
+    viewDate.setDate(1);
+
+    function getDayOfYear(d) {
+      const start = new Date(d.getFullYear(), 0, 0);
+      const diff = d - start;
+      return Math.floor(diff / 86400000);
+    }
+
+    function getISOWeek(d) {
+      const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const dayNum = date.getUTCDay() || 7;
+      date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+      return Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById('days-grid');
+      grid.innerHTML = '';
+
+      const year = viewDate.getFullYear();
+      const month = viewDate.getMonth();
+      const today = new Date();
+
+      document.getElementById('month-label').textContent = `${monthNames[month]} // ${year}`;
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const prevMonthDays = new Date(year, month, 0).getDate();
+
+      // Trailing days from previous month
+      for (let i = firstDay - 1; i >= 0; i--) {
+        const cell = document.createElement('div');
+        cell.className = 'day-cell other-month';
+        cell.textContent = String(prevMonthDays - i).padStart(2, '0');
+        grid.appendChild(cell);
+      }
+
+      // Current month days
+      for (let day = 1; day <= daysInMonth; day++) {
+        const cell = document.createElement('div');
+        const cellDate = new Date(year, month, day);
+        const dow = cellDate.getDay();
+        let cls = 'day-cell';
+        if (dow === 0 || dow === 6) cls += ' weekend';
+        if (
+          day === today.getDate() &&
+          month === today.getMonth() &&
+          year === today.getFullYear()
+        ) {
+          cls += ' today';
+        }
+        cell.className = cls;
+        cell.textContent = String(day).padStart(2, '0');
+        grid.appendChild(cell);
+      }
+
+      // Leading days from next month to keep clean 6-row or 5-row grid
+      const totalCells = grid.children.length;
+      const remainder = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+      for (let nextD = 1; nextD <= remainder; nextD++) {
+        const cell = document.createElement('div');
+        cell.className = 'day-cell other-month';
+        cell.textContent = String(nextD).padStart(2, '0');
+        grid.appendChild(cell);
+      }
+
+      document.getElementById('day-of-year').textContent =
+        String(getDayOfYear(today)).padStart(3, '0');
+      document.getElementById('week-num').textContent =
+        'W' + String(getISOWeek(today)).padStart(2, '0');
+    }
+
+    document.getElementById('prev-month').addEventListener('click', () => {
+      viewDate.setMonth(viewDate.getMonth() - 1);
+      renderCalendar();
+    });
+
+    document.getElementById('next-month').addEventListener('click', () => {
+      viewDate.setMonth(viewDate.getMonth() + 1);
+      renderCalendar();
+    });
+
+    document.getElementById('jump-today').addEventListener('click', () => {
+      viewDate = new Date();
+      viewDate.setDate(1);
+      renderCalendar();
+    });
+
+    renderCalendar();
+  </script>
+</body>
+</html>

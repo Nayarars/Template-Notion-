@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relógio Cyber-Matrix // Notion Widget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #191919;
+      --bg-rgb: 25, 25, 25;
+      --card-bg: rgba(25, 25, 25, 0.88);
+      --primary: #00ff41;
+      --primary-dim: rgba(0, 255, 65, 0.22);
+      --primary-glow: rgba(0, 255, 65, 0.45);
+      --secondary: #00f3ff;
+      --accent: #ff0055;
+      --hazard: #fcee0a;
+      --text: #e4ffe9;
+      --muted: #98b8a0;
+    }
+
+    [data-theme="nightcity"] {
+      --primary: #00f3ff;
+      --primary-dim: rgba(0, 243, 255, 0.22);
+      --primary-glow: rgba(0, 243, 255, 0.45);
+      --secondary: #fcee0a;
+      --accent: #ff0055;
+      --hazard: #ff0055;
+      --text: #e6fbff;
+      --muted: #96b8c4;
+    }
+
+    [data-theme="zion"] {
+      --primary: #ffb000;
+      --primary-dim: rgba(255, 176, 0, 0.22);
+      --primary-glow: rgba(255, 176, 0, 0.45);
+      --secondary: #00ff66;
+      --accent: #ff3b30;
+      --hazard: #ffb000;
+      --text: #fff3d6;
+      --muted: #bfa97a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background-color: #191919;
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      overflow-x: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    #matrix-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.34;
+      pointer-events: none;
+    }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 2px,
+        rgba(0, 0, 0, 0.22) 3px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+    }
+
+    .hud-card {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 460px;
+      background: var(--card-bg);
+      backdrop-filter: blur(5px);
+      border: 1px solid var(--primary);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.55), inset 0 0 18px var(--primary-dim);
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+      padding: 16px 18px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .hud-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 84px;
+      height: 4px;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--hazard),
+        var(--hazard) 6px,
+        #191919 6px,
+        #191919 12px
+      );
+    }
+
+    .hud-card::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 64px;
+      height: 3px;
+      background: var(--secondary);
+      box-shadow: 0 0 8px var(--secondary);
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--primary-dim);
+      font-size: 0.92rem;
+      letter-spacing: 0.08em;
+    }
+
+    .sys-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--secondary);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 0.9rem;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 8px var(--primary);
+      animation: pulse 1.6s infinite;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .telemetry-pill {
+      font-size: 0.92rem;
+      color: var(--primary);
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--primary-dim);
+      padding: 2px 8px;
+    }
+
+    .cyber-btn {
+      background: rgba(0, 0, 0, 0.42);
+      color: var(--hazard);
+      border: 1px solid var(--hazard);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.85rem;
+      padding: 3px 9px;
+      cursor: pointer;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      transition: all 0.18s ease;
+    }
+
+    .cyber-btn:hover {
+      background: var(--hazard);
+      color: #191919;
+      box-shadow: 0 0 10px var(--hazard);
+    }
+
+    .glitch-hover:hover {
+      animation: rgbGlitch 0.32s steps(2) infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+
+    @keyframes rgbGlitch {
+      0% { text-shadow: 2px 0 var(--accent), -2px 0 var(--secondary); }
+      50% { text-shadow: -2px 0 var(--accent), 2px 0 var(--secondary); }
+      100% { text-shadow: 0 0 12px var(--primary-glow); }
+    }
+
+    
+    .clock-greeting {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.06em;
+    }
+
+    .date-code {
+      font-size: 1.08rem;
+      color: var(--secondary);
+      font-weight: 700;
+    }
+
+    .clock-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 6px;
+      margin: 6px 0 12px;
+      background: rgba(0, 0, 0, 0.28);
+      border-left: 3px solid var(--primary);
+      border-right: 3px solid var(--accent);
+    }
+
+    .time-hm {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(2.4rem, 9vw, 3.5rem);
+      font-weight: 900;
+      color: var(--primary);
+      text-shadow: 0 0 14px var(--primary-glow);
+      letter-spacing: 0.05em;
+      line-height: 1;
+    }
+
+    .time-sec-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.05;
+    }
+
+    /* Increased font sizes for smaller numbers (seconds & centiseconds) */
+    .time-sec {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(1.35rem, 4.5vw, 1.75rem);
+      font-weight: 700;
+      color: var(--secondary);
+      text-shadow: 0 0 8px rgba(0, 243, 255, 0.45);
+    }
+
+    .time-ms {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: clamp(1.12rem, 3.6vw, 1.35rem);
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .cycle-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .cycle-pct {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--hazard);
+    }
+
+    .segments {
+      display: grid;
+      grid-template-columns: repeat(24, 1fr);
+      gap: 3px;
+      height: 12px;
+    }
+
+    .seg {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: background 0.3s ease;
+    }
+
+    .seg.active {
+      background: var(--primary);
+      box-shadow: 0 0 6px var(--primary-glow);
+      border-color: var(--primary);
+    }
+
+    .seg.current {
+      background: var(--hazard);
+      box-shadow: 0 0 8px var(--hazard);
+      border-color: var(--hazard);
+    }
+
+  </style>
+</head>
+
+<body>
+  <canvas id="matrix-canvas"></canvas>
+  <div class="scanlines"></div>
+
+  <main class="hud-card">
+    <header class="hud-header">
+      <div class="sys-tag">
+        <span class="pulse-dot"></span>
+        <span>CHRONO // NETRUNNER</span>
+      </div>
+      <div class="header-controls">
+        <span class="telemetry-pill" id="bat-pill">PWR 99%</span>
+        <button class="cyber-btn" id="theme-btn" title="Alternar tema">◈ CYBER-MATRIX</button>
+      </div>
+    </header>
+
+    <div class="clock-greeting">
+      <span id="greeting-txt">CONEXÃO NEURAL ATIVA</span>
+      <span class="date-code" id="date-short">00.00.0000</span>
+    </div>
+
+    <section class="clock-main glitch-hover">
+      <div class="time-hm" id="time-hm">00:00</div>
+      <div class="time-sec-wrap">
+        <span class="time-sec" id="time-sec">:00</span>
+        <span class="time-ms" id="time-ms">.00</span>
+      </div>
+    </section>
+
+    <div class="cycle-meta">
+      <span>CICLO DIÁRIO [24H]</span>
+      <span class="cycle-pct" id="cycle-pct">00.0%</span>
+    </div>
+    <div class="segments" id="cycle-segments"></div>
+  </main>
+
+  <script>
+
+    // Matrix + Cyberpunk Digital Rain on #191919 background
+    const canvas = document.getElementById('matrix-canvas');
+    const ctx = canvas.getContext('2d');
+    const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ0123456789ABCDEF#$%&*';
+    const fontSize = 15;
+    let columns = 0;
+    let drops = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      columns = Math.floor(canvas.width / fontSize);
+      drops = Array.from({ length: columns }, () => Math.random() * -30);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const themes = ['matrix', 'nightcity', 'zion'];
+    const themeLabels = {
+      matrix: 'CYBER-MATRIX',
+      nightcity: 'NIGHT CITY',
+      zion: 'ZION CORE'
+    };
+
+    function getThemeColors() {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        primary: style.getPropertyValue('--primary').trim() || '#00ff41',
+        secondary: style.getPropertyValue('--secondary').trim() || '#00f3ff',
+        accent: style.getPropertyValue('--accent').trim() || '#ff0055'
+      };
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('cyber_matrix_theme', theme);
+      const btn = document.getElementById('theme-btn');
+      if (btn) btn.textContent = '◈ ' + (themeLabels[theme] || 'TEMA');
+    }
+
+    // Sync theme across separate Notion widgets on same domain
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'cyber_matrix_theme' && e.newValue) {
+        document.documentElement.setAttribute('data-theme', e.newValue);
+        const btn = document.getElementById('theme-btn');
+        if (btn) btn.textContent = '◈ ' + (themeLabels[e.newValue] || 'TEMA');
+      }
+    });
+
+    const savedTheme = localStorage.getItem('cyber_matrix_theme') || 'matrix';
+    applyTheme(savedTheme);
+
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme') || 'matrix';
+      const next = themes[(themes.indexOf(current) + 1) % themes.length];
+      applyTheme(next);
+    });
+
+    function drawRain() {
+      // Uses exact #191919 RGB (25, 25, 25) trail so background stays locked to #191919
+      ctx.fillStyle = 'rgba(25, 25, 25, 0.14)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const colors = getThemeColors();
+      ctx.font = fontSize + "px 'Share Tech Mono', monospace";
+
+      for (let i = 0; i < drops.length; i++) {
+        const char = chars[Math.floor(Math.random() * chars.length)];
+        const rand = Math.random();
+        if (rand > 0.96) ctx.fillStyle = colors.secondary;
+        else if (rand > 0.93) ctx.fillStyle = colors.accent;
+        else ctx.fillStyle = colors.primary;
+
+        ctx.fillText(char, i * fontSize, drops[i] * fontSize);
+
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i] += 0.65;
+      }
+    }
+
+    setInterval(drawRain, 50);
+
+    const segContainer = document.getElementById('cycle-segments');
+    for (let i = 0; i < 24; i++) {
+      const d = document.createElement('div');
+      d.className = 'seg';
+      d.title = String(i).padStart(2, '0') + ':00';
+      segContainer.appendChild(d);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes();
+      const s = now.getSeconds();
+      const cs = Math.floor(now.getMilliseconds() / 10);
+
+      document.getElementById('time-hm').textContent =
+        String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      document.getElementById('time-sec').textContent =
+        ':' + String(s).padStart(2, '0');
+      document.getElementById('time-ms').textContent =
+        '.' + String(cs).padStart(2, '0');
+
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      document.getElementById('date-short').textContent = `${dd}.${mm}.${yyyy}`;
+
+      let greet = 'PROTOCOLO MADRUGADA //';
+      if (h >= 5 && h < 12) greet = 'BOM DIA, OPERADOR //';
+      else if (h >= 12 && h < 18) greet = 'BOA TARDE, OPERADOR //';
+      else if (h >= 18) greet = 'BOA NOITE, OPERADOR //';
+      document.getElementById('greeting-txt').textContent = greet;
+
+      const totalSec = h * 3600 + m * 60 + s;
+      const pct = ((totalSec / 86400) * 100).toFixed(1);
+      document.getElementById('cycle-pct').textContent = pct + '%';
+
+      const segs = segContainer.children;
+      for (let i = 0; i < 24; i++) {
+        segs[i].className = i < h ? 'seg active' : (i === h ? 'seg current' : 'seg');
+      }
+
+      requestAnimationFrame(updateClock);
+    }
+    requestAnimationFrame(updateClock);
+
+    if ('getBattery' in navigator) {
+      navigator.getBattery().then(bat => {
+        const renderBat = () => {
+          const lvl = Math.round(bat.level * 100);
+          document.getElementById('bat-pill').textContent =
+            (bat.charging ? '⚡ ' : 'PWR ') + lvl + '%';
+        };
+        renderBat();
+        bat.addEventListener('levelchange', renderBat);
+        bat.addEventListener('chargingchange', renderBat);
+      }).catch(() => {});
+    }
+  </script>
+</body>
+</html>
