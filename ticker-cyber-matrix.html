@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Faixa de Status // Cyber-Soviet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      background: #191919;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 10px;
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+    .ticker-wrap {
+      width: 100%;
+      background: rgba(12, 16, 14, 0.95);
+      border: 1px solid #00ff41;
+      border-left: 4px solid #ff003c;
+      border-right: 4px solid #ff003c;
+      border-radius: 6px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      box-shadow: 0 0 14px rgba(0, 255, 65, 0.16);
+    }
+
+    .live-badge {
+      background: #ff003c;
+      color: #ffffff;
+      height: 100%;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      letter-spacing: 1px;
+      white-space: nowrap;
+      z-index: 2;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fcee0a;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink { 50% { opacity: 0.2; } }
+
+    .marquee {
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    .track {
+      display: inline-block;
+      padding-left: 100%;
+      animation: scroll 22s linear infinite;
+      color: #00ff41;
+      font-size: 0.9rem;
+      letter-spacing: 1.5px;
+      text-shadow: 0 0 8px rgba(0, 255, 65, 0.45);
+    }
+
+    .track span.red { color: #ff003c; text-shadow: 0 0 8px rgba(255, 0, 60, 0.6); }
+    .track span.gold { color: #fcee0a; }
+
+    @keyframes scroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+  </style>
+</head>
+<body>
+  <div class="ticker-wrap">
+    <div class="live-badge"><span class="dot"></span>ONLINE</div>
+    <div class="marquee">
+      <div class="track">
+        [ <span class="red">★</span> SISTEMA COLETIVO ONLINE // MÓDULOS INICIALIZADOS <span class="red">★</span> ]
+        &nbsp;&nbsp;&nbsp;///&nbsp;&nbsp;&nbsp;
+        <span class="gold">☭</span> TRABALHADORES DO MUNDO, UNI-VOS
+        &nbsp;&nbsp;&nbsp;///&nbsp;&nbsp;&nbsp;
+        SINAL SPUTNIK ESTÁVEL // FOCO E DISCIPLINA
+        &nbsp;&nbsp;&nbsp;///&nbsp;&nbsp;&nbsp;
+        [ <span class="red">★</span> MATRIX DASHBOARD ATIVO <span class="red">★</span> ]
+      </div>
+    </div>
+  </div>
+</body>
+</html>
