@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Osciloscópio // Cyber-Soviet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      background: #191919;
+      color: #00ff41;
+      font-family: 'Share Tech Mono', monospace;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 10px;
+    }
+
+    html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+    .radio {
+      width: 100%;
+      max-width: 360px;
+      background: rgba(12, 16, 14, 0.95);
+      border: 1px solid #00ff41;
+      border-bottom: 3px solid #ff003c;
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 0 18px rgba(0, 255, 65, 0.16);
+    }
+
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.74rem;
+    }
+
+    .brand {
+      font-family: 'Orbitron', sans-serif;
+      color: #ff003c;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .freq {
+      color: #fcee0a;
+    }
+
+    .screen {
+      background: #060b08;
+      border: 1px solid rgba(0, 255, 65, 0.4);
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 12px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 110px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    button {
+      flex: 1;
+      background: transparent;
+      color: #98b8a0;
+      border: 1px solid rgba(0, 255, 65, 0.35);
+      border-radius: 5px;
+      padding: 6px 4px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button.active, button:hover {
+      border-color: #00ff41;
+      color: #00ff41;
+      background: rgba(0, 255, 65, 0.12);
+    }
+
+    button.pause.active {
+      border-color: #ff003c;
+      color: #ff003c;
+      background: rgba(255, 0, 60, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <div class="radio">
+    <div class="head">
+      <span class="brand">☭ RÁDIO ORBITAL</span>
+      <span class="freq" id="freq-label">19.17 MHz // SOVIETWAVE</span>
+    </div>
+    <div class="screen">
+      <canvas id="scope" width="320" height="110"></canvas>
+    </div>
+    <div class="controls">
+      <button class="active" data-mode="soviet">SOVIETWAVE</button>
+      <button data-mode="lofi">LO-FI</button>
+      <button class="pause" data-mode="pause">PAUSAR</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("scope");
+    const ctx = canvas.getContext("2d");
+    const freqLabel = document.getElementById("freq-label");
+    const buttons = document.querySelectorAll("button");
+
+    const modes = {
+      soviet: { speed: 0.08, amp: 28, freq: 0.045, label: "19.17 MHz // SOVIETWAVE" },
+      lofi:   { speed: 0.04, amp: 18, freq: 0.028, label: "88.40 MHz // LO-FI CHILL" },
+      pause:  { speed: 0,    amp: 1,  freq: 0.02,  label: "SINAL EM ESPERA" }
+    };
+
+    let current = modes.soviet;
+    let phase = 0;
+
+    buttons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        buttons.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        current = modes[btn.dataset.mode];
+        freqLabel.textContent = current.label;
+      });
+    });
+
+    function drawWave(color, ampMult, freqMult, phaseOffset, lineWidth) {
+      ctx.beginPath();
+      for (let x = 0; x <= canvas.width; x += 2) {
+        const env = Math.sin((x / canvas.width) * Math.PI);
+        const y = canvas.height / 2 +
+          Math.sin(x * current.freq * freqMult + phase + phaseOffset) *
+          (current.amp * ampMult * env) +
+          Math.cos(x * 0.09 - phase * 1.3) * (current.amp * 0.18 * env);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Grade retrô
+      ctx.strokeStyle = "rgba(0, 255, 65, 0.1)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 32) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height / 2);
+      ctx.lineTo(canvas.width, canvas.height / 2);
+      ctx.stroke();
+
+      // Ondas sonoras (vermelha de fundo + verde neon principal)
+      drawWave("rgba(255, 0, 60, 0.65)", 0.75, 1.35, 1.2, 1.5);
+      drawWave("#00ff41", 1, 1, 0, 2.2);
+
+      phase += current.speed;
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
